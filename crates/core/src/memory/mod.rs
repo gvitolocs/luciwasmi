@@ -34,6 +34,9 @@ pub struct Memory {
     bytes: ByteBuffer,
     /// The underlying type of the memory.
     memory_type: MemoryType,
+    // luciwasmi: counts the successful grow operations of this memory, see [`Memory::grow_count`].
+    /// The number of successful grow operations, incremented by [`Memory::grow`].
+    grow_count: u64,
 }
 
 impl Memory {
@@ -96,7 +99,12 @@ impl Memory {
                 return Err(error);
             }
         };
-        Ok(Self { bytes, memory_type })
+        // luciwasmi: a fresh memory has not been grown yet.
+        Ok(Self {
+            bytes,
+            memory_type,
+            grow_count: 0,
+        })
     }
 
     /// Returns the memory type of the linear memory.
@@ -157,9 +165,15 @@ impl Memory {
             .map(|max| usize::try_from(max).unwrap_or(usize::MAX))
     }
 
+    // luciwasmi: the `# Note` documents the added grow counter.
     /// Grows the linear memory by the given amount of new pages.
     ///
     /// Returns the amount of pages before the operation upon success.
+    ///
+    /// # Note
+    ///
+    /// Every successful grow increments the counter returned by [`Memory::grow_count`], even a
+    /// grow by a delta of 0 pages. A grow that is denied or fails does not.
     ///
     /// # Errors
     ///
@@ -182,6 +196,8 @@ impl Memory {
         }
 
         if additional == 0 {
+            // luciwasmi: a grow by 0 pages succeeds without growing, but still counts.
+            self.grow_count = self.grow_count.wrapping_add(1);
             return Ok(self.size());
         }
         let current_byte_size = self.size_in_bytes() as usize;
@@ -242,7 +258,23 @@ impl Memory {
         if let Err(error) = self.bytes.grow(desired_byte_size) {
             return notify_limiter(limiter, error);
         }
+        // luciwasmi: the memory grew, so the grow operation counts.
+        self.grow_count = self.grow_count.wrapping_add(1);
         Ok(current_size)
+    }
+
+    // luciwasmi: the grow counter of the memory.
+    /// Returns the number of successful grow operations of the linear memory.
+    ///
+    /// # Note
+    ///
+    /// Grows by a delta of 0 pages count as well, so that a host can tell a `memory.grow`
+    /// of 0 apart from no growth at all. This is what the WebAssembly JS API needs to know
+    /// in order to hand out a new `ArrayBuffer` after such an operation.
+    ///
+    /// The counter wraps around at [`u64::MAX`] rather than saturating.
+    pub fn grow_count(&self) -> u64 {
+        self.grow_count
     }
 
     /// Returns a shared slice to the bytes underlying to the byte buffer.

@@ -8,7 +8,8 @@ use crate::{
 /// # Note
 ///
 /// Used to differentiate different store instances.
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+// luciwasmi: `Hash` is required by `HandleKey`.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct StoreId(u32);
 
 impl StoreId {

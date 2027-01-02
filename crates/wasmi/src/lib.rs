@@ -218,6 +218,8 @@ pub use self::{
         WasmTyList,
     },
     global::Global,
+    // luciwasmi: the opaque identity of a store-owned handle.
+    handle::HandleKey,
     instance::{Export, ExportsIter, Extern, ExternType, Instance},
     limiter::{StoreLimits, StoreLimitsBuilder},
     linker::Linker,

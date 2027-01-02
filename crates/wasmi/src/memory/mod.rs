@@ -128,6 +128,27 @@ impl Memory {
             .map_err(|_| MemoryError::OutOfBoundsGrowth)
     }
 
+    // luciwasmi: the grow counter of the memory, shared by all aliases of it.
+    /// Returns the number of successful grow operations of this Wasm linear memory.
+    ///
+    /// # Note
+    ///
+    /// Grows by a delta of 0 pages count as well, so that a host can tell a `memory.grow`
+    /// of 0 apart from no growth at all.
+    /// All aliases of the same linear memory, for example the ones obtained by
+    /// importing and exporting it, read the same counter.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `ctx` does not own this [`Memory`].
+    pub fn grow_count(&self, ctx: impl AsContext) -> u64 {
+        ctx.as_context()
+            .store
+            .inner
+            .resolve_memory(self)
+            .grow_count()
+    }
+
     /// Returns a shared slice to the bytes underlying the [`Memory`].
     ///
     /// # Panics
